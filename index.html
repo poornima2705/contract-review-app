@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contract Review</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14l2 2 4-4"/></svg>
+      </span>
+      <h1>Contract Review</h1>
+    </div>
+    <div id="header-file" class="header-file"></div>
+  </header>
+
+  <main class="layout">
+    <section class="panel contract-panel" aria-label="Contract">
+      <div class="panel-header">
+        <div class="panel-title">
+          <h2>Contract</h2>
+          <span id="file-badge" class="badge" hidden></span>
+        </div>
+        <div class="panel-actions">
+          <label id="replace-btn" class="btn-ghost" for="file-input" hidden>Replace</label>
+          <button id="clear-btn" class="btn-ghost" type="button" hidden>Remove</button>
+        </div>
+      </div>
+
+      <div class="contract-body">
+        <input id="file-input" type="file" accept="application/pdf,.pdf" hidden>
+
+        <label id="dropzone" class="dropzone" for="file-input">
+          <span class="dz-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/></svg>
+          </span>
+          <span class="dz-title">Drop a PDF contract here</span>
+          <span class="dz-sub">or <span class="dz-link">browse your files</span></span>
+          <span class="dz-hint">PDF only</span>
+        </label>
+
+        <p id="file-error" class="error" role="alert" hidden></p>
+
+        <div id="viewer" class="viewer" hidden>
+          <iframe id="pdf-frame" title="Contract PDF preview"></iframe>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel chat-panel" aria-label="Chat">
+      <div class="panel-header">
+        <div class="panel-title">
+          <h2>Chat</h2>
+          <span class="status-dot" aria-hidden="true"></span>
+        </div>
+      </div>
+
+      <div id="messages" class="messages" aria-live="polite">
+        <div class="msg bot">Upload a contract, then ask me questions about it.</div>
+      </div>
+
+      <form id="chat-form" class="chat-form" autocomplete="off">
+        <label for="chat-input" class="sr-only">Message</label>
+        <input id="chat-input" type="text" placeholder="Ask a question about the contract...">
+        <button type="submit" class="btn-primary">Send</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
