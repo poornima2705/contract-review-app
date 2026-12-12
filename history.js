@@ -136,9 +136,17 @@
     dialog.showModal();
     openList();
   });
-  document.getElementById("history-close").addEventListener("click", function () { dialog.close(); });
-  document.getElementById("history-retry").addEventListener("click", function () { if (retry) retry(); });
-  backBtn.addEventListener("click", openList);
+  var closeBtn = document.getElementById("history-close");
+  closeBtn.addEventListener("click", function () { dialog.close(); });
+  // Back and Retry hide themselves, so move focus to a button that stays visible
+  document.getElementById("history-retry").addEventListener("click", function () {
+    closeBtn.focus();
+    if (retry) retry();
+  });
+  backBtn.addEventListener("click", function () {
+    closeBtn.focus();
+    openList();
+  });
 
   window.ChatHistory = { save: save, fetchMessages: fetchMessages, renderRows: renderRows };
 })();

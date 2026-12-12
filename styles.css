@@ -40,6 +40,7 @@
   --border-subtle: var(--grey-100);
   --border-default: var(--grey-200);
   --border-strong: var(--grey-300);
+  --border-hover: var(--grey-400);
   --border-focus: var(--blue-500);
 
   /* Brand */
@@ -70,6 +71,7 @@
   --text-body-strong: 500 14px/22px var(--font-sans);
   --text-label: 500 13px/20px var(--font-sans);
   --text-caption: 400 12px/18px var(--font-sans);
+  --text-detail: 400 13px/20px var(--font-sans);
   --text-overline: 600 11px/16px var(--font-sans);
 
   /* Spacing (4px base) */
@@ -321,10 +323,10 @@ body {
 .citation {
   margin: 0 0 var(--space-2); padding: var(--space-2) var(--space-3);
   background: var(--accent-subtle); border-left: 2px solid var(--accent);
-  border-radius: var(--radius-sm); font: 400 13px/20px var(--font-sans);
+  border-radius: var(--radius-sm); font: var(--text-detail);
 }
 .citation:last-child { margin-bottom: 0; }
-.reasoning { font: 400 13px/20px var(--font-sans); color: var(--text-secondary); }
+.reasoning { font: var(--text-detail); color: var(--text-secondary); }
 
 /* ---------- Composer ---------- */
 .chat-form {
@@ -336,16 +338,16 @@ body {
 .chat-form input {
   flex: 1; min-width: 0; height: 48px;
   padding: 0 var(--space-4);
-  border: 1px solid var(--border-default); border-radius: var(--radius-composer);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-composer);
   background: var(--bg-surface); color: var(--text-primary);
   box-shadow: var(--shadow-xs);
   font: var(--text-body);
   transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
 }
 .chat-form input::placeholder { color: var(--text-tertiary); }
-.chat-form input:hover:enabled { border-color: var(--border-strong); }
+.chat-form input:hover:enabled:not(:focus) { border-color: var(--border-hover); }
 .chat-form input:focus {
-  outline: none; border-color: var(--border-focus);
+  outline: 2px solid transparent; border-color: var(--border-focus);
   box-shadow: 0 0 0 2px var(--focus-ring), var(--shadow-md);
 }
 .chat-form input:disabled {
@@ -389,16 +391,16 @@ body {
 .field-hint { font: var(--text-caption); color: var(--text-secondary); }
 .field input[type="text"], .field input[type="email"], .field textarea {
   width: 100%; min-height: 36px; padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-default); border-radius: var(--radius-control);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-control);
   background: var(--bg-surface); color: var(--text-primary);
   font: var(--text-body);
 }
 .field textarea { resize: vertical; }
-.field input:hover:enabled, .field textarea:hover:enabled { border-color: var(--border-strong); }
+.field input:hover:enabled:not(:focus), .field textarea:hover:enabled:not(:focus) { border-color: var(--border-hover); }
 .field input[type="text"]:focus, .field input[type="email"]:focus, .field textarea:focus {
-  outline: none; border-color: var(--border-focus); box-shadow: 0 0 0 2px var(--focus-ring);
+  outline: 2px solid transparent; border-color: var(--border-focus); box-shadow: 0 0 0 2px var(--focus-ring);
 }
-.field [aria-invalid="true"] { border-color: var(--danger-text); }
+.field.field :is(input, textarea)[aria-invalid="true"] { border-color: var(--danger-text); }
 .field input:disabled, .field textarea:disabled { background: var(--bg-sunken); color: var(--text-disabled); cursor: not-allowed; }
 .field-error { margin: 0; font: var(--text-caption); color: var(--danger-text); }
 
@@ -410,7 +412,7 @@ body {
   border: 1px solid var(--border-default); border-radius: var(--radius-control);
   font: var(--text-body-strong); pointer-events: none;
 }
-.rating-option input:hover:enabled + span { background: var(--bg-sunken); border-color: var(--border-strong); }
+.rating-option input:hover:enabled:not(:checked) + span { background: var(--bg-sunken); border-color: var(--border-strong); }
 .rating-option input:checked + span { background: var(--brand); border-color: var(--brand); color: var(--text-inverse); }
 .rating-option input:focus-visible + span { outline: 2px solid var(--border-focus); outline-offset: 2px; }
 .rating-option input:disabled { cursor: not-allowed; }
@@ -454,6 +456,15 @@ body {
 @keyframes pulse { 50% { opacity: 0.5; } }
 .history-loading[hidden], .history-error[hidden], .history-list[hidden], #history-thread[hidden], #history-back[hidden] { display: none; }
 
+/* ---------- Keyboard focus and high contrast ---------- */
+.contract-body { position: relative; }
+#file-input:focus-visible + .dropzone,
+.contract-panel:has(#file-input:focus-visible) #replace-btn { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.messages:focus-visible { outline-offset: -2px; }
+@media (forced-colors: active) {
+  .rating-option input:checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1023px) {
   .topbar, .layout { padding-left: var(--space-4); padding-right: var(--space-4); }
@@ -461,6 +472,7 @@ body {
 }
 
 @media (max-width: 767px) {
+  .topbar { flex-wrap: wrap; }
   body { overflow: auto; height: auto; min-height: 100%; }
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .panel { height: 80dvh; }

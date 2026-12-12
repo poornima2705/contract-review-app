@@ -35,7 +35,7 @@
       </div>
 
       <div class="contract-body">
-        <input id="file-input" type="file" accept="application/pdf,.pdf" hidden>
+        <input id="file-input" type="file" accept="application/pdf,.pdf" class="sr-only">
 
         <label id="dropzone" class="dropzone" for="file-input">
           <span class="dz-icon" aria-hidden="true">
@@ -46,7 +46,9 @@
           <span class="dz-hint">PDF only</span>
         </label>
 
-        <p id="index-status" class="index-status" role="status" hidden>Indexing contract&hellip;</p>
+        <div role="status">
+          <p id="index-status" class="index-status" hidden>Indexing contract&hellip;</p>
+        </div>
 
         <p id="file-error" class="error" role="alert" hidden></p>
 
@@ -64,7 +66,7 @@
         </div>
       </div>
 
-      <div id="messages" class="messages" aria-live="polite">
+      <div id="messages" class="messages" role="log" aria-label="Messages" aria-live="polite" tabindex="0">
         <div class="msg bot">Upload a contract, then ask me questions about it.</div>
       </div>
 
@@ -142,7 +144,7 @@
       <button id="history-retry" class="btn-ghost" type="button">Retry</button>
     </div>
     <div id="history-list" class="history-list" hidden></div>
-    <div id="history-thread" class="messages" hidden></div>
+    <div id="history-thread" class="messages" role="region" aria-label="Saved conversation" tabindex="0" hidden></div>
   </dialog>
 
   <script src="config.js"></script>

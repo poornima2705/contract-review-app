@@ -16,7 +16,11 @@
   var input = document.getElementById("chat-input");
   var messages = document.getElementById("messages");
 
+  var INGEST_TIMEOUT_MS = 180000;
+  var CHAT_TIMEOUT_MS = 120000;
+
   var currentUrl = null;
+  var threadRequest = 0; // identifies the latest history load for the chat
   var contractName = "Untitled contract"; // name of the loaded contract
   var threadName = null;                  // contract the visible chat belongs to
   var indexStatus = document.getElementById("index-status");
@@ -25,9 +29,22 @@
   var chatBusy = false; // waiting for a chat reply
   var sendBtn = form.querySelector("button[type=submit]");
 
-  function post(url, body) {
+  // Resolves to { ok, status, text }. Gives up after timeoutMs so the app never stays locked.
+  function post(url, body, timeoutMs) {
     if (!url) return Promise.reject(new Error("Webhook URL is missing from config.js"));
-    return fetch(url, { method: "POST", body: body });
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, timeoutMs);
+    return fetch(url, { method: "POST", body: body, signal: controller.signal })
+      .then(function (res) {
+        return res.text().then(function (text) {
+          return { ok: res.ok, status: res.status, text: text };
+        });
+      })
+      .catch(function (err) {
+        if (err.name === "AbortError") throw new Error("The request timed out");
+        throw err;
+      })
+      .finally(function () { clearTimeout(timer); });
   }
 
   function showError(text) {
@@ -45,13 +62,17 @@
     var disabled = !indexed || chatBusy;
     sendBtn.disabled = disabled;
     input.disabled = disabled;
+
+    var locked = indexing || chatBusy; // the contract must not change right now
+    clearBtn.hidden = locked || !currentUrl;
+    replaceBtn.hidden = locked || !currentUrl;
+    fileInput.disabled = locked;
   }
 
   function setIndexing(busy) {
     indexing = busy;
     indexStatus.hidden = !busy;
-    clearBtn.hidden = busy || !currentUrl;
-    replaceBtn.hidden = busy || !currentUrl;
+    updateChat();
   }
 
   function ingest(file) {
@@ -62,7 +83,7 @@
     setIndexing(true);
     updateChat();
 
-    post(INGEST_URL, body)
+    post(INGEST_URL, body, INGEST_TIMEOUT_MS)
       .then(function (res) {
         if (!res.ok) throw new Error("Request failed (" + res.status + ")");
         indexed = true;
@@ -86,11 +107,12 @@
   function showThread(name) {
     if (name === threadName) return;
     threadName = name;
+    var request = ++threadRequest;
     while (messages.children.length > 1) messages.lastChild.remove(); // keep the greeting
     var greeting = messages.firstElementChild;
 
     window.ChatHistory.fetchMessages(name).then(function (rows) {
-      if (threadName !== name) return;
+      if (request !== threadRequest) return;
       var saved = document.createDocumentFragment();
       window.ChatHistory.renderRows(rows, saved);
       messages.insertBefore(saved, greeting.nextSibling);
@@ -105,6 +127,10 @@
     // The backend holds one contract at a time, so never run two uploads at once
     if (indexing) {
       showError("Please wait for the current contract to finish indexing.");
+      return;
+    }
+    if (chatBusy) {
+      showError("Please wait for the reply before changing the contract.");
       return;
     }
     var isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
@@ -130,13 +156,11 @@
     if (currentUrl) URL.revokeObjectURL(currentUrl);
     currentUrl = null;
     indexed = false;
-    updateChat();
+    updateChat(); // also hides Replace and Remove
     frame.removeAttribute("src");
     fileInput.value = "";
     viewer.hidden = true;
     dropzone.hidden = false;
-    clearBtn.hidden = true;
-    replaceBtn.hidden = true;
     badge.hidden = true;
     headerFile.textContent = "";
     showError("");
@@ -150,6 +174,7 @@
 
   // Drag and drop works on the whole contract panel, including when a PDF is shown
   var panel = document.querySelector(".contract-panel");
+  document.addEventListener("dragenter", function () { frame.style.pointerEvents = "none"; });
   ["dragenter", "dragover"].forEach(function (evt) {
     panel.addEventListener(evt, function (e) {
       e.preventDefault();
@@ -162,6 +187,14 @@
       dropzone.classList.remove("dragover");
     });
   });
+  // The preview iframe swallows drag events, so switch it off while something is dragged
+  document.addEventListener("dragover", function () { frame.style.pointerEvents = "none"; });
+  document.addEventListener("dragleave", function (e) {
+    if (!e.relatedTarget) frame.style.pointerEvents = "";
+  });
+  document.addEventListener("drop", function () { frame.style.pointerEvents = ""; });
+  document.addEventListener("dragend", function () { frame.style.pointerEvents = ""; });
+
   panel.addEventListener("drop", function (e) {
     loadFile(e.dataTransfer.files[0]);
   });
@@ -222,11 +255,19 @@
   }
 
   // Accept the documented object, or n8n wrapping it in an array / a JSON string
+  function parseJson(text) {
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      throw new Error("Unexpected response format");
+    }
+  }
+
   function normalize(raw) {
     var d = raw;
-    if (typeof d === "string") d = JSON.parse(d);
+    if (typeof d === "string") d = parseJson(d);
     if (Array.isArray(d)) d = d[0];
-    if (d && typeof d.output === "string") d = JSON.parse(d.output);
+    if (d && typeof d.output === "string") d = parseJson(d.output);
     if (!d || typeof d.response !== "string") throw new Error("Unexpected response format");
     return {
       response: d.response,
@@ -238,6 +279,7 @@
   function setBusy(busy) {
     chatBusy = busy;
     updateChat();
+    if (!busy) showError("");
     if (!input.disabled) input.focus();
   }
 
@@ -262,10 +304,10 @@
     pending.classList.add("pending");
     setBusy(true);
 
-    post(CHAT_URL, body)
+    post(CHAT_URL, body, CHAT_TIMEOUT_MS)
       .then(function (res) {
         if (!res.ok) throw new Error("Request failed (" + res.status + ")");
-        return res.text();
+        return res.text;
       })
       .then(function (txt) {
         var data = normalize(txt);
@@ -275,7 +317,9 @@
       })
       .catch(function (err) {
         pending.remove();
-        addMessage("Sorry, I couldn't get an answer from the review service. " + err.message, "bot");
+        if (threadName === askedAbout) {
+          addMessage("Sorry, I couldn't get an answer from the review service. " + err.message, "bot");
+        }
       })
       .then(function () {
         setBusy(false);
