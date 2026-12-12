@@ -1,5 +1,6 @@
 (function () {
-  var WEBHOOK_URL = "https://pmexplor.app.n8n.cloud/webhook-test/e1704274-5d1d-49ff-b121-7ab8e523f89c";
+  var INGEST_URL = "https://pmexplor.app.n8n.cloud/webhook-test/070bc627-75b1-460a-8bbd-e0494838723e";
+  var CHAT_URL = "https://pmexplor.app.n8n.cloud/webhook-test/9e8770f6-466f-4460-a7cd-f9b53d21f050";
 
   var dropzone = document.getElementById("dropzone");
   var fileInput = document.getElementById("file-input");
@@ -15,7 +16,10 @@
   var messages = document.getElementById("messages");
 
   var currentUrl = null;
-  var currentFile = null;
+  var indexStatus = document.getElementById("index-status");
+  var indexing = false; // a PDF is being ingested
+  var indexed = false;  // the shown PDF was ingested successfully
+  var chatBusy = false; // waiting for a chat reply
   var sendBtn = form.querySelector("button[type=submit]");
 
   function showError(text) {
@@ -28,8 +32,51 @@
     return (bytes / (1024 * 1024)).toFixed(1) + " MB";
   }
 
+  // Chat is usable only once the contract is indexed and no reply is pending
+  function updateChat() {
+    var disabled = !indexed || chatBusy;
+    sendBtn.disabled = disabled;
+    input.disabled = disabled;
+  }
+
+  function setIndexing(busy) {
+    indexing = busy;
+    indexStatus.hidden = !busy;
+    clearBtn.hidden = busy || !currentUrl;
+    replaceBtn.hidden = busy || !currentUrl;
+  }
+
+  function ingest(file) {
+    var body = new FormData();
+    body.append("data", file, file.name);
+
+    indexed = false;
+    setIndexing(true);
+    updateChat();
+
+    fetch(INGEST_URL, { method: "POST", body: body })
+      .then(function (res) {
+        if (!res.ok) throw new Error("Request failed (" + res.status + ")");
+        indexed = true;
+        showError("");
+      })
+      .catch(function (err) {
+        showError("Couldn't index this contract. " + err.message + ". Click Replace to upload it again.");
+      })
+      .then(function () {
+        setIndexing(false);
+        updateChat();
+        if (indexed) input.focus();
+      });
+  }
+
   function loadFile(file) {
     if (!file) return;
+    // The backend holds one contract at a time, so never run two uploads at once
+    if (indexing) {
+      showError("Please wait for the current contract to finish indexing.");
+      return;
+    }
     var isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
     if (!isPdf) {
       showError("That file isn't a PDF. Please choose a PDF contract.");
@@ -37,7 +84,6 @@
     }
     showError("");
     if (currentUrl) URL.revokeObjectURL(currentUrl);
-    currentFile = file;
     currentUrl = URL.createObjectURL(file);
     frame.src = currentUrl;
     badge.textContent = "PDF · " + formatSize(file.size);
@@ -45,14 +91,14 @@
     headerFile.textContent = file.name;
     dropzone.hidden = true;
     viewer.hidden = false;
-    clearBtn.hidden = false;
-    replaceBtn.hidden = false;
+    ingest(file);
   }
 
   function clearFile() {
     if (currentUrl) URL.revokeObjectURL(currentUrl);
     currentUrl = null;
-    currentFile = null;
+    indexed = false;
+    updateChat();
     frame.removeAttribute("src");
     fileInput.value = "";
     viewer.hidden = true;
@@ -155,9 +201,9 @@
   }
 
   function setBusy(busy) {
-    sendBtn.disabled = busy;
-    input.disabled = busy;
-    if (!busy) input.focus();
+    chatBusy = busy;
+    updateChat();
+    if (!input.disabled) input.focus();
   }
 
   form.addEventListener("submit", function (e) {
@@ -168,20 +214,19 @@
     addMessage(text, "user");
     input.value = "";
 
-    if (!currentFile) {
+    if (!indexed) {
       addMessage("Please upload a contract PDF first, then ask your question again.", "bot");
       return;
     }
 
     var body = new FormData();
-    body.append("file", currentFile, currentFile.name);
     body.append("message", text);
 
     var pending = addMessage("Reviewing the contract\u2026", "bot");
     pending.classList.add("pending");
     setBusy(true);
 
-    fetch(WEBHOOK_URL, { method: "POST", body: body })
+    fetch(CHAT_URL, { method: "POST", body: body })
       .then(function (res) {
         if (!res.ok) throw new Error("Request failed (" + res.status + ")");
         return res.text();
@@ -199,4 +244,6 @@
         setBusy(false);
       });
   });
+
+  updateChat();
 })();

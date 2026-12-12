@@ -6,7 +6,8 @@ A simple web app for reviewing a contract with a chat assistant. Built with plai
 
 - **Two-column layout:** the contract on the left, the chat on the right. Both panels scroll independently.
 - **PDF upload and preview:** drag and drop a PDF (or browse for one) and read it in the left panel. You can replace or remove it at any time.
-- **Chat with your contract:** type a question and press Send (or Enter). The PDF and your question are sent to a webhook, and the reply appears in the chat.
+- **Indexing on upload:** the PDF is sent once, as soon as you upload it. Chat stays disabled until indexing succeeds.
+- **Chat with your contract:** type a question and press Send (or Enter). Only your question is sent, and the reply appears in the chat. One contract is loaded at a time.
 - **Cited answers:** each reply shows the answer, the supporting clauses ("Citations") and a short "Reasoning" note. If the contract doesn't contain the answer, the reply says so.
 
 ## Run it locally
@@ -16,15 +17,18 @@ A simple web app for reviewing a contract with a chat assistant. Built with plai
 
 That's all. There is nothing to install.
 
-## Connect your own webhook
+## Connect your own webhooks
 
-The chat sends a `POST` request (multipart form data with `file` and `message`) to the URL set at the top of `app.js`:
+The app uses two `POST` webhooks (multipart form data), set at the top of `app.js`:
 
-```js
-var WEBHOOK_URL = "https://...";
-```
+| Setting | When it is called | Field |
+| --- | --- | --- |
+| `INGEST_URL` | Once, after a PDF is uploaded | `data` (the PDF file) |
+| `CHAT_URL` | Every chat message | `message` (text) |
 
-The webhook must reply with JSON in this shape:
+The ingestion webhook should respond only after indexing has finished. The backend keeps a single contract, so each upload replaces the previous one.
+
+The chat webhook must reply with JSON in this shape:
 
 ```json
 {
@@ -36,9 +40,9 @@ The webhook must reply with JSON in this shape:
 
 Notes:
 
-- The webhook must allow cross-origin (CORS) requests, otherwise the browser will block them.
+- Both webhooks must allow cross-origin (CORS) requests, otherwise the browser will block them.
 - n8n "test" webhook URLs only respond after you click "Execute workflow" in n8n. Use the production URL for normal use.
-- The full contract is uploaded to the webhook with every message, so only use a webhook you trust.
+- The full contract is uploaded to the ingestion webhook, so only use a webhook you trust.
 
 ## Files
 
@@ -46,4 +50,4 @@ Notes:
 | --- | --- |
 | `index.html` | Page structure |
 | `styles.css` | Styling (navy and orange theme) |
-| `app.js` | Upload, preview and chat/webhook logic |
+| `app.js` | Upload, indexing, preview and chat logic |

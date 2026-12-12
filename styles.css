@@ -230,3 +230,10 @@ body {
 .reasoning { font-size: 13px; color: var(--navy-soft); line-height: 1.45; }
 .chat-form input:disabled { background: var(--surface-alt); }
 .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.index-status {
+  flex: none; margin: 0 0 12px; padding: 10px 14px;
+  background: var(--orange-tint); border: 1px solid #f5c9a0;
+  border-radius: 8px; font-size: 14px; font-weight: 500;
+}
+.index-status[hidden] { display: none; }
