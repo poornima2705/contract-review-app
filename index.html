@@ -14,7 +14,11 @@
       </span>
       <h1>Contract Review</h1>
     </div>
-    <div id="header-file" class="header-file"></div>
+    <div class="topbar-end">
+      <div id="header-file" class="header-file"></div>
+      <button id="history-open" class="btn-shell" type="button" aria-haspopup="dialog">Chat history</button>
+      <button id="feedback-open" class="btn-shell" type="button" aria-haspopup="dialog">Feedback</button>
+    </div>
   </header>
 
   <main class="layout">
@@ -72,6 +76,79 @@
     </section>
   </main>
 
+  <dialog id="feedback-dialog" class="dialog" aria-labelledby="feedback-title">
+    <div class="dialog-header">
+      <h2 id="feedback-title">Send feedback</h2>
+      <button id="feedback-close" class="btn-ghost" type="button">Close</button>
+    </div>
+
+    <form id="feedback-form" class="feedback-form" novalidate>
+      <p id="feedback-error" class="error" role="alert" hidden></p>
+
+      <fieldset class="field" aria-describedby="rating-error">
+        <legend>Rating <span class="field-hint">(required, 1 = poor, 5 = great)</span></legend>
+        <div class="rating">
+          <label class="rating-option"><input type="radio" name="rating" value="1" required><span>1</span></label>
+          <label class="rating-option"><input type="radio" name="rating" value="2" required><span>2</span></label>
+          <label class="rating-option"><input type="radio" name="rating" value="3" required><span>3</span></label>
+          <label class="rating-option"><input type="radio" name="rating" value="4" required><span>4</span></label>
+          <label class="rating-option"><input type="radio" name="rating" value="5" required><span>5</span></label>
+        </div>
+        <p id="rating-error" class="field-error" hidden></p>
+      </fieldset>
+
+      <div class="field">
+        <label for="feedback-comment">Feedback <span class="field-hint">(required)</span></label>
+        <textarea id="feedback-comment" name="comment" rows="4" maxlength="2000" required aria-describedby="comment-error"></textarea>
+        <p id="comment-error" class="field-error" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="feedback-name">Name <span class="field-hint">(optional)</span></label>
+        <input id="feedback-name" name="name" type="text" maxlength="100" autocomplete="name">
+      </div>
+
+      <div class="field">
+        <label for="feedback-email">Email <span class="field-hint">(optional)</span></label>
+        <input id="feedback-email" name="email" type="email" maxlength="254" autocomplete="email" aria-describedby="email-error">
+        <p id="email-error" class="field-error" hidden></p>
+      </div>
+
+      <div class="dialog-actions">
+        <button id="feedback-submit" class="btn-primary" type="submit">Submit feedback</button>
+      </div>
+    </form>
+
+    <div id="feedback-success" class="dialog-success" role="status" hidden>
+      <h3 tabindex="-1">Thanks for your feedback</h3>
+      <p>Your feedback has been saved.</p>
+      <button id="feedback-done" class="btn-primary" type="button">Done</button>
+    </div>
+  </dialog>
+
+  <dialog id="history-dialog" class="dialog dialog-wide" aria-labelledby="history-title">
+    <div class="dialog-header">
+      <button id="history-back" class="btn-ghost" type="button" hidden>Back</button>
+      <h2 id="history-title">Chat history</h2>
+      <button id="history-close" class="btn-ghost" type="button">Close</button>
+    </div>
+
+    <div id="history-status" class="history-loading" role="status">
+      <span class="sr-only">Loading chat history</span>
+      <span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span>
+    </div>
+    <div id="history-error" class="history-error" hidden>
+      <p class="error" role="alert">We couldn't load your chat history. Check your connection and try again.</p>
+      <button id="history-retry" class="btn-ghost" type="button">Retry</button>
+    </div>
+    <div id="history-list" class="history-list" hidden></div>
+    <div id="history-thread" class="messages" hidden></div>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="db.js"></script>
   <script src="app.js"></script>
+  <script src="history.js"></script>
+  <script src="feedback.js"></script>
 </body>
 </html>

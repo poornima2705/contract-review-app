@@ -1,6 +1,7 @@
 (function () {
-  var INGEST_URL = "https://pmexplor.app.n8n.cloud/webhook-test/070bc627-75b1-460a-8bbd-e0494838723e";
-  var CHAT_URL = "https://pmexplor.app.n8n.cloud/webhook-test/9e8770f6-466f-4460-a7cd-f9b53d21f050";
+  var config = window.APP_CONFIG || {}; // set in config.js
+  var INGEST_URL = config.INGEST_WEBHOOK_URL;
+  var CHAT_URL = config.CHAT_WEBHOOK_URL;
 
   var dropzone = document.getElementById("dropzone");
   var fileInput = document.getElementById("file-input");
@@ -16,11 +17,18 @@
   var messages = document.getElementById("messages");
 
   var currentUrl = null;
+  var contractName = "Untitled contract"; // name of the loaded contract
+  var threadName = null;                  // contract the visible chat belongs to
   var indexStatus = document.getElementById("index-status");
   var indexing = false; // a PDF is being ingested
   var indexed = false;  // the shown PDF was ingested successfully
   var chatBusy = false; // waiting for a chat reply
   var sendBtn = form.querySelector("button[type=submit]");
+
+  function post(url, body) {
+    if (!url) return Promise.reject(new Error("Webhook URL is missing from config.js"));
+    return fetch(url, { method: "POST", body: body });
+  }
 
   function showError(text) {
     fileError.textContent = text;
@@ -54,7 +62,7 @@
     setIndexing(true);
     updateChat();
 
-    fetch(INGEST_URL, { method: "POST", body: body })
+    post(INGEST_URL, body)
       .then(function (res) {
         if (!res.ok) throw new Error("Request failed (" + res.status + ")");
         indexed = true;
@@ -68,6 +76,28 @@
         updateChat();
         if (indexed) input.focus();
       });
+  }
+
+  function nameFromFile(file) {
+    return file.name.replace(/\.[^.]*$/, "").trim() || "Untitled contract";
+  }
+
+  // When a different contract is loaded, swap the chat to that contract's saved messages
+  function showThread(name) {
+    if (name === threadName) return;
+    threadName = name;
+    while (messages.children.length > 1) messages.lastChild.remove(); // keep the greeting
+    var greeting = messages.firstElementChild;
+
+    window.ChatHistory.fetchMessages(name).then(function (rows) {
+      if (threadName !== name) return;
+      var saved = document.createDocumentFragment();
+      window.ChatHistory.renderRows(rows, saved);
+      messages.insertBefore(saved, greeting.nextSibling);
+      messages.scrollTop = messages.scrollHeight;
+    }).catch(function (err) {
+      console.warn("Could not load earlier messages:", err.message);
+    });
   }
 
   function loadFile(file) {
@@ -89,6 +119,8 @@
     badge.textContent = "PDF · " + formatSize(file.size);
     badge.hidden = false;
     headerFile.textContent = file.name;
+    contractName = nameFromFile(file);
+    showThread(contractName);
     dropzone.hidden = true;
     viewer.hidden = false;
     ingest(file);
@@ -134,17 +166,20 @@
     loadFile(e.dataTransfer.files[0]);
   });
 
-  function addMessage(text, who) {
+  // container is the live chat unless history is drawing into its own
+  function addMessage(text, who, container) {
+    var target = container || messages;
     var div = document.createElement("div");
     div.className = "msg " + who;
     div.textContent = text;
-    messages.appendChild(div);
-    messages.scrollTop = messages.scrollHeight;
+    target.appendChild(div);
+    target.scrollTop = target.scrollHeight;
     return div;
   }
 
   // Render an assistant reply: response, then citations and reasoning beneath it
-  function addAnswer(data) {
+  function addAnswer(data, container) {
+    var target = container || messages;
     var div = document.createElement("div");
     div.className = "msg bot";
 
@@ -182,8 +217,8 @@
       div.appendChild(why);
     }
 
-    messages.appendChild(div);
-    messages.scrollTop = messages.scrollHeight;
+    target.appendChild(div);
+    target.scrollTop = target.scrollHeight;
   }
 
   // Accept the documented object, or n8n wrapping it in an array / a JSON string
@@ -222,11 +257,12 @@
     var body = new FormData();
     body.append("message", text);
 
+    var askedAbout = contractName; // the file may be replaced before the reply arrives
     var pending = addMessage("Reviewing the contract\u2026", "bot");
     pending.classList.add("pending");
     setBusy(true);
 
-    fetch(CHAT_URL, { method: "POST", body: body })
+    post(CHAT_URL, body)
       .then(function (res) {
         if (!res.ok) throw new Error("Request failed (" + res.status + ")");
         return res.text();
@@ -234,7 +270,8 @@
       .then(function (txt) {
         var data = normalize(txt);
         pending.remove();
-        addAnswer(data);
+        if (threadName === askedAbout) addAnswer(data);
+        window.ChatHistory.save(askedAbout, text, data);
       })
       .catch(function (err) {
         pending.remove();
@@ -245,5 +282,6 @@
       });
   });
 
+  window.ChatUI = { addMessage: addMessage, addAnswer: addAnswer };
   updateChat();
 })();
