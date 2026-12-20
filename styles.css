@@ -228,6 +228,7 @@ body {
   padding: var(--space-4);
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
 }
 
 .dropzone {
@@ -242,6 +243,8 @@ body {
 .dropzone:hover { border-color: var(--border-strong); }
 .dropzone.dragover { border-color: var(--brand); background: var(--brand-subtle); }
 .dropzone[hidden] { display: none; }
+/* With a PDF shown the dropzone is hidden, so outline the whole panel while dragging */
+.contract-panel:has(.dropzone[hidden].dragover) { outline: 2px solid var(--brand); outline-offset: -2px; }
 .dz-icon {
   width: 48px; height: 48px; border-radius: 50%;
   background: var(--brand-subtle); color: var(--brand);
@@ -299,7 +302,7 @@ body {
 }
 .msg.user {
   align-self: flex-end;
-  max-width: 80%;
+  max-width: min(80%, 68ch);
   background: var(--brand-subtle);
   border-bottom-right-radius: var(--radius-sm);
 }
@@ -355,7 +358,7 @@ body {
 }
 
 /* ---------- Feedback ---------- */
-.topbar-end { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: 0; }
+.topbar-end { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: 0; margin-left: auto; }
 .btn-shell {
   flex: none; min-height: 36px; padding: 0 var(--space-3);
   border: 1px solid var(--brand-border); border-radius: var(--radius-control);
@@ -400,7 +403,7 @@ body {
 .field input[type="text"]:focus, .field input[type="email"]:focus, .field textarea:focus {
   outline: 2px solid transparent; border-color: var(--border-focus); box-shadow: 0 0 0 2px var(--focus-ring);
 }
-.field.field :is(input, textarea)[aria-invalid="true"] { border-color: var(--danger-text); }
+.field.field.field :is(input, textarea)[aria-invalid="true"] { border-color: var(--danger-text); }
 .field input:disabled, .field textarea:disabled { background: var(--bg-sunken); color: var(--text-disabled); cursor: not-allowed; }
 .field-error { margin: 0; font: var(--text-caption); color: var(--danger-text); }
 
@@ -449,6 +452,7 @@ body {
 .history-name { font: var(--text-body-strong); overflow-wrap: anywhere; }
 .history-meta { font: var(--text-caption); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .history-empty { margin: auto; color: var(--text-secondary); }
+.history-note { flex: none; margin: 0; text-align: center; font: var(--text-caption); color: var(--text-secondary); }
 .history-loading, .history-error { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); }
 .history-error { align-items: flex-start; }
 .history-error .error { margin: 0; align-self: stretch; }
@@ -458,11 +462,11 @@ body {
 
 /* ---------- Keyboard focus and high contrast ---------- */
 .contract-body { position: relative; }
-#file-input:focus-visible + .dropzone,
-.contract-panel:has(#file-input:focus-visible) #replace-btn { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+#file-input:focus-visible + .dropzone { outline: 2px solid var(--border-focus); outline-offset: 2px; }
 .messages:focus-visible { outline-offset: -2px; }
 @media (forced-colors: active) {
   .rating-option input:checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .skeleton { border: 1px solid CanvasText; }
 }
 
 /* ---------- Responsive ---------- */
@@ -476,13 +480,19 @@ body {
   body { overflow: auto; height: auto; min-height: 100%; }
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .panel { height: 80dvh; }
-  .btn-ghost { min-height: 44px; }
-  .chat-form { padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); }
+  .brand h1 { font: var(--text-section); }
+  .brand-mark { display: none; }
+  .topbar-end { flex-basis: 100%; flex-wrap: wrap; }
+  .header-file { flex-basis: 100%; }
+  .header-file:empty { display: none; }
+  .panel-header { flex-wrap: wrap; }
+}
+
+/* Touch screens, including phones in landscape */
+@media (max-width: 767px), (pointer: coarse) {
+  .btn-ghost, .btn-shell { min-height: 44px; }
   .chat-form input { font-size: 16px; } /* prevents iOS zoom on focus */
   .field input[type="text"], .field input[type="email"], .field textarea { font-size: 16px; min-height: 44px; }
-  .btn-shell { min-height: 44px; }
-  .brand h1 { font: var(--text-section); }
-  .brand-mark, .header-file { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

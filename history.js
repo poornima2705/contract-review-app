@@ -6,6 +6,7 @@
   var title = document.getElementById("history-title");
   var backBtn = document.getElementById("history-back");
   var status = document.getElementById("history-status");
+  var announce = document.getElementById("history-announce");
   var errorBox = document.getElementById("history-error");
   var list = document.getElementById("history-list");
   var thread = document.getElementById("history-thread");
@@ -40,13 +41,21 @@
     }).then(function (rows) { return rows.reverse(); });
   }
 
+  function addNote(container, text) {
+    var note = document.createElement("p");
+    note.className = "history-note";
+    note.textContent = text;
+    container.appendChild(note);
+  }
+
   // Draw saved rows with the same components as the live chat
   function renderRows(rows, container) {
+    if (rows.length >= ROW_LIMIT) addNote(container, "Showing the latest " + ROW_LIMIT + " questions.");
     rows.forEach(function (row) {
       window.ChatUI.addMessage(row.question, "user", container);
       window.ChatUI.addAnswer({
         response: row.response,
-        citation: row.citation || [],
+        citation: Array.isArray(row.citation) ? row.citation.map(String) : [],
         reasoning: row.reasoning || ""
       }, container);
     });
@@ -63,12 +72,14 @@
   function load(promise, render, again) {
     var id = ++viewId;
     show({ loading: true });
+    announce.textContent = "Loading chat history";
     promise.then(function (result) {
       if (id === viewId) render(result);
     }).catch(function (err) {
       if (id !== viewId) return;
       console.warn("Could not load chat history:", err.message);
       retry = again;
+      announce.textContent = ""; // the error message announces itself
       show({ error: true });
     });
   }
@@ -117,7 +128,11 @@
       btn.addEventListener("click", function () { openThread(c.contract_name); });
       list.appendChild(btn);
     });
+    if (contracts.length >= ROW_LIMIT) addNote(list, "Showing the latest " + ROW_LIMIT + " contracts.");
     show({ list: true });
+    announce.textContent = contracts.length
+      ? contracts.length + (contracts.length === 1 ? " contract" : " contracts")
+      : "No chat history yet";
   }
 
   function openThread(contractName) {
@@ -129,6 +144,7 @@
       show({ thread: true });
       renderRows(rows, thread);
       thread.scrollTop = 0;
+      announce.textContent = "Conversation loaded";
     }, function () { openThread(contractName); });
   }
 

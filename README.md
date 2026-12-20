@@ -10,7 +10,7 @@ A simple web app for reviewing a contract with a chat assistant. Built with plai
 - **Chat with your contract:** type a question and press Send (or Enter). Only your question is sent, and the reply appears in the chat. One contract is loaded at a time.
 - **Cited answers:** each reply shows the answer, the supporting clauses ("Citations") and a short "Reasoning" note. If the contract doesn't contain the answer, the reply says so.
 - **Feedback form:** the header's Feedback button opens a rating and comment form. Responses are saved to Supabase.
-- **Chat history:** questions and answers are saved to Supabase per contract (by file name). Open **Chat history** to read them again, also after a reload.
+- **Chat history:** questions and answers are saved to Supabase per contract. A contract is identified by its file name plus a short content hash, so two different files with the same name stay separate. Open **Chat history** to read them again, also after a reload.
 
 ## Run it locally
 

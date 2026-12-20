@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Only this app's own script files may run -->
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self'; base-uri 'none'">
   <title>Contract Review</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -29,7 +31,7 @@
           <span id="file-badge" class="badge" hidden></span>
         </div>
         <div class="panel-actions">
-          <label id="replace-btn" class="btn-ghost" for="file-input" hidden>Replace</label>
+          <button id="replace-btn" class="btn-ghost" type="button" hidden>Replace</button>
           <button id="clear-btn" class="btn-ghost" type="button" hidden>Remove</button>
         </div>
       </div>
@@ -90,17 +92,17 @@
       <fieldset class="field" aria-describedby="rating-error">
         <legend>Rating <span class="field-hint">(required, 1 = poor, 5 = great)</span></legend>
         <div class="rating">
-          <label class="rating-option"><input type="radio" name="rating" value="1" required><span>1</span></label>
-          <label class="rating-option"><input type="radio" name="rating" value="2" required><span>2</span></label>
-          <label class="rating-option"><input type="radio" name="rating" value="3" required><span>3</span></label>
-          <label class="rating-option"><input type="radio" name="rating" value="4" required><span>4</span></label>
-          <label class="rating-option"><input type="radio" name="rating" value="5" required><span>5</span></label>
+          <label class="rating-option"><input type="radio" name="rating" value="1" required aria-describedby="rating-error"><span>1</span></label>
+          <label class="rating-option"><input type="radio" name="rating" value="2" required aria-describedby="rating-error"><span>2</span></label>
+          <label class="rating-option"><input type="radio" name="rating" value="3" required aria-describedby="rating-error"><span>3</span></label>
+          <label class="rating-option"><input type="radio" name="rating" value="4" required aria-describedby="rating-error"><span>4</span></label>
+          <label class="rating-option"><input type="radio" name="rating" value="5" required aria-describedby="rating-error"><span>5</span></label>
         </div>
         <p id="rating-error" class="field-error" hidden></p>
       </fieldset>
 
       <div class="field">
-        <label for="feedback-comment">Feedback <span class="field-hint">(required)</span></label>
+        <label for="feedback-comment">Feedback <span class="field-hint">(required, up to 2000 characters)</span></label>
         <textarea id="feedback-comment" name="comment" rows="4" maxlength="2000" required aria-describedby="comment-error"></textarea>
         <p id="comment-error" class="field-error" hidden></p>
       </div>
@@ -135,8 +137,8 @@
       <button id="history-close" class="btn-ghost" type="button">Close</button>
     </div>
 
-    <div id="history-status" class="history-loading" role="status">
-      <span class="sr-only">Loading chat history</span>
+    <p id="history-announce" class="sr-only" role="status"></p>
+    <div id="history-status" class="history-loading" aria-hidden="true">
       <span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span>
     </div>
     <div id="history-error" class="history-error" hidden>

@@ -23,6 +23,7 @@
   var threadRequest = 0; // identifies the latest history load for the chat
   var contractName = "Untitled contract"; // name of the loaded contract
   var threadName = null;                  // contract the visible chat belongs to
+  var threadFailed = false;               // its saved messages could not be loaded
   var indexStatus = document.getElementById("index-status");
   var indexing = false; // a PDF is being ingested
   var indexed = false;  // the shown PDF was ingested successfully
@@ -67,6 +68,7 @@
     clearBtn.hidden = locked || !currentUrl;
     replaceBtn.hidden = locked || !currentUrl;
     fileInput.disabled = locked;
+    fileInput.tabIndex = currentUrl ? -1 : 0; // with a PDF shown, Replace is the tab stop
   }
 
   function setIndexing(busy) {
@@ -90,7 +92,9 @@
         showError("");
       })
       .catch(function (err) {
-        showError("Couldn't index this contract. " + err.message + ". Click Replace to upload it again.");
+        showError(err.message === "The request timed out"
+          ? "Indexing is taking longer than expected and may still be running. Wait a few minutes before uploading again."
+          : "Couldn't index this contract. " + err.message + ". Click Replace to upload it again.");
       })
       .then(function () {
         setIndexing(false);
@@ -103,10 +107,24 @@
     return file.name.replace(/\.[^.]*$/, "").trim() || "Untitled contract";
   }
 
+  // Name plus a short content hash, so different files with the same name keep separate chats
+  function contractKey(file) {
+    return file.arrayBuffer()
+      .then(function (buffer) { return crypto.subtle.digest("SHA-256", buffer); })
+      .then(function (digest) {
+        return Array.from(new Uint8Array(digest).slice(0, 4), function (byte) {
+          return byte.toString(16).padStart(2, "0");
+        }).join("");
+      })
+      .catch(function () { return file.size + "-" + file.lastModified; }) // hashing unavailable
+      .then(function (id) { return nameFromFile(file) + " #" + id; });
+  }
+
   // When a different contract is loaded, swap the chat to that contract's saved messages
   function showThread(name) {
-    if (name === threadName) return;
+    if (name === threadName && !threadFailed) return;
     threadName = name;
+    threadFailed = false;
     var request = ++threadRequest;
     while (messages.children.length > 1) messages.lastChild.remove(); // keep the greeting
     var greeting = messages.firstElementChild;
@@ -115,10 +133,15 @@
       if (request !== threadRequest) return;
       var saved = document.createDocumentFragment();
       window.ChatHistory.renderRows(rows, saved);
+      messages.setAttribute("aria-live", "off"); // don't read old messages aloud
+      setTimeout(function () { messages.setAttribute("aria-live", "polite"); }, 100);
       messages.insertBefore(saved, greeting.nextSibling);
       messages.scrollTop = messages.scrollHeight;
     }).catch(function (err) {
       console.warn("Could not load earlier messages:", err.message);
+      if (request !== threadRequest) return;
+      threadFailed = true;
+      addMessage("I couldn't load earlier messages for this contract. Upload it again to retry.", "bot");
     });
   }
 
@@ -145,11 +168,15 @@
     badge.textContent = "PDF · " + formatSize(file.size);
     badge.hidden = false;
     headerFile.textContent = file.name;
-    contractName = nameFromFile(file);
-    showThread(contractName);
     dropzone.hidden = true;
     viewer.hidden = false;
-    ingest(file);
+    indexed = false;
+    setIndexing(true); // locks the contract while it is hashed and indexed
+    contractKey(file).then(function (key) {
+      contractName = key;
+      showThread(key);
+      ingest(file);
+    });
   }
 
   function clearFile() {
@@ -171,6 +198,7 @@
     fileInput.value = "";
   });
   clearBtn.addEventListener("click", clearFile);
+  replaceBtn.addEventListener("click", function () { fileInput.click(); });
 
   // Drag and drop works on the whole contract panel, including when a PDF is shown
   var panel = document.querySelector(".contract-panel");
@@ -187,12 +215,22 @@
       dropzone.classList.remove("dragover");
     });
   });
+  // A file dropped outside the panel would otherwise open in place of the app
+  function keepBrowserFromOpening(e) {
+    if (e.dataTransfer.types.indexOf("Files") !== -1) e.preventDefault();
+  }
   // The preview iframe swallows drag events, so switch it off while something is dragged
-  document.addEventListener("dragover", function () { frame.style.pointerEvents = "none"; });
+  document.addEventListener("dragover", function (e) {
+    frame.style.pointerEvents = "none";
+    keepBrowserFromOpening(e);
+  });
   document.addEventListener("dragleave", function (e) {
     if (!e.relatedTarget) frame.style.pointerEvents = "";
   });
-  document.addEventListener("drop", function () { frame.style.pointerEvents = ""; });
+  document.addEventListener("drop", function (e) {
+    frame.style.pointerEvents = "";
+    keepBrowserFromOpening(e);
+  });
   document.addEventListener("dragend", function () { frame.style.pointerEvents = ""; });
 
   panel.addEventListener("drop", function (e) {
@@ -263,15 +301,23 @@
     }
   }
 
+  function citationText(c) {
+    if (typeof c === "string") return c;
+    var parts = c && [c.clause, c.text].filter(Boolean);
+    return parts && parts.length ? parts.join(": ") : JSON.stringify(c);
+  }
+
   function normalize(raw) {
     var d = raw;
     if (typeof d === "string") d = parseJson(d);
+    if (typeof d === "string") d = parseJson(d); // JSON that was encoded twice
     if (Array.isArray(d)) d = d[0];
     if (d && typeof d.output === "string") d = parseJson(d.output);
+    else if (d && d.output && typeof d.output === "object") d = d.output;
     if (!d || typeof d.response !== "string") throw new Error("Unexpected response format");
     return {
       response: d.response,
-      citation: Array.isArray(d.citation) ? d.citation.map(String) : [],
+      citation: Array.isArray(d.citation) ? d.citation.map(citationText) : [],
       reasoning: typeof d.reasoning === "string" ? d.reasoning : ""
     };
   }
@@ -286,15 +332,10 @@
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     var text = input.value.trim();
-    if (!text) return;
+    if (!text || !indexed) return;
 
     addMessage(text, "user");
     input.value = "";
-
-    if (!indexed) {
-      addMessage("Please upload a contract PDF first, then ask your question again.", "bot");
-      return;
-    }
 
     var body = new FormData();
     body.append("message", text);

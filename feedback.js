@@ -98,8 +98,11 @@
       .catch(function (err) {
         console.warn("Feedback was not saved:", err.message);
         setSubmitting(false);
-        formError.textContent = "Your feedback couldn't be submitted. Your answers are still here, so please try again.";
+        formError.textContent = err.name === "AbortError"
+          ? "We couldn't confirm that your feedback was saved. It may have gone through, so sending it again could create a duplicate."
+          : "Your feedback couldn't be submitted. Your answers are still here, so please try again.";
         formError.hidden = false;
+        if (dialog.open) submitBtn.focus({ preventScroll: true });
         dialog.scrollTop = 0;
       });
   });
